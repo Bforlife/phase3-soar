@@ -199,7 +199,7 @@ def main():
         for incident in incidents:
             print("[ALERT] CRITICAL INCIDENT DETECTED")
             print(json.dumps(incident, indent=2))
-            output.write(json.dumps(incident) + "\\n")
+            output.write(json.dumps(incident) + "\n")
 
     print(f"[SOAR] Qualifying incidents saved to {pending_file}")
 
