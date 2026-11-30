@@ -1,0 +1,1 @@
+{"source_ip":"192.168.233.128","severity":"CRITICAL","threat_score":85,"failed_login_count":3,"event_type":"correlated_scan_and_ssh_failures"}

@@ -1,0 +1,1 @@
+alert tcp any any -> 192.168.233.130 any (msg:"LOCAL NMAP SYN Scan Detected"; flags:S; threshold: type both, track by_src, count 15, seconds 10; classtype:attempted-recon; sid:1000001; rev:1;)
