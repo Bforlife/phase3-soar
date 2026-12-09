@@ -1,0 +1,7 @@
+# Phase 3 SOAR lab network configuration
+# Apply under the vars section of suricata.yaml.
+
+vars:
+  address-groups:
+    HOME_NET: "[192.168.233.0/24]"
+    EXTERNAL_NET: "!$HOME_NET"
