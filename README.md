@@ -32,3 +32,18 @@ The playbook defaults to dry-run mode. Live UFW blocking requires the explicit -
 - Simulated critical incident successfully processed in dry-run mode.
 
 Full live Loki correlation, live UFW blocking and webhook delivery remain unverified.
+
+## Network Configuration
+
+The lab uses the following network ranges:
+
+| Component | Network / Address |
+|---|---|
+| Suricata HOME_NET | 192.168.233.0/24 |
+| Suricata EXTERNAL_NET | !$HOME_NET |
+| Docker subnet | 172.19.0.0/16 |
+| Docker gateway | 172.19.0.1 |
+
+The Docker subnet is outside the configured HOME_NET range. Therefore, Docker network addresses are classified as external by Suricata's EXTERNAL_NET address group.
+
+This is an intentional network-scope configuration. Traffic classification still depends on the direction and conditions specified in each detection rule.
