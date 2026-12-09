@@ -126,3 +126,41 @@ def test_stale_pending_incident_file_is_cleared(tmp_path, monkeypatch):
     engine.main()
 
     assert pending.read_text() == ""
+
+
+def test_scan_only_does_not_create_incident():
+    events = [
+        {
+            "timestamp": 1000,
+            "source_ip": "192.168.233.128",
+            "event_type": "suricata_scan"
+        }
+    ]
+    assert engine.correlate_events(events) == []
+
+
+def test_two_failed_logins_only_do_not_create_incident():
+    events = [
+        {
+            "timestamp": 1010,
+            "source_ip": "192.168.233.128",
+            "event_type": "ssh_failed_login"
+        },
+        {
+            "timestamp": 1020,
+            "source_ip": "192.168.233.128",
+            "event_type": "ssh_failed_login"
+        }
+    ]
+    assert engine.correlate_events(events) == []
+
+
+def test_failures_spread_over_ten_minutes_do_not_create_incident():
+    ip = "192.168.233.128"
+    events = [
+        {"timestamp": 1000, "source_ip": ip, "event_type": "suricata_scan"},
+        {"timestamp": 1010, "source_ip": ip, "event_type": "ssh_failed_login"},
+        {"timestamp": 1310, "source_ip": ip, "event_type": "ssh_failed_login"},
+        {"timestamp": 1610, "source_ip": ip, "event_type": "ssh_failed_login"}
+    ]
+    assert engine.correlate_events(events) == []
