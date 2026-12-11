@@ -164,3 +164,34 @@ def test_failures_spread_over_ten_minutes_do_not_create_incident():
         {"timestamp": 1610, "source_ip": ip, "event_type": "ssh_failed_login"}
     ]
     assert engine.correlate_events(events) == []
+
+
+def test_rollback_removes_previously_recorded_block(tmp_path, monkeypatch):
+    ip = "192.168.233.128"
+    report = tmp_path / "soar-incidents.jsonl"
+    report.write_text(json.dumps({
+        "source_ip": ip,
+        "response_mode": "execute"
+    }) + "\n")
+
+    monkeypatch.setattr(playbook, "REPORT_FILE", report)
+    monkeypatch.setattr(playbook.os, "geteuid", lambda: 0)
+
+    commands = []
+
+    def fake_run(command, capture_output, text):
+        commands.append(command)
+        return type("Result", (), {"returncode": 0, "stderr": ""})()
+
+    monkeypatch.setattr(playbook.subprocess, "run", fake_run)
+
+    playbook.rollback(ip)
+
+    records = [
+        json.loads(line)
+        for line in report.read_text().splitlines()
+    ]
+
+    assert commands == [["ufw", "delete", "deny", "from", ip, "to", "any"]]
+    assert records[-1]["response_mode"] == "rollback"
+    assert records[-1]["source_ip"] == ip

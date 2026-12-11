@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import ipaddress
 import subprocess
 import urllib.request
 from datetime import datetime, timezone
@@ -88,6 +89,70 @@ def process_incident(incident, execute=False):
     send_webhook(incident)
 
 
+
+def rollback(source_ip):
+    try:
+        source_ip = str(ipaddress.ip_address(source_ip))
+    except ValueError:
+        print("[ERROR] Invalid IP address.")
+        return
+
+    if source_ip in ALLOWLIST:
+        print(f"[BLOCKED FROM ACTION] {source_ip} is allowlisted.")
+        return
+
+    if os.geteuid() != 0:
+        print("[ERROR] Run with sudo to execute firewall rollback.")
+        return
+
+    if not REPORT_FILE.exists():
+        print("[ERROR] No incident history found. Rollback refused.")
+        return
+
+    records = [
+        json.loads(line)
+        for line in REPORT_FILE.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+    successful_block = any(
+        record.get("source_ip") == source_ip
+        and record.get("response_mode") == "execute"
+        for record in records
+    )
+    already_rolled_back = any(
+        record.get("source_ip") == source_ip
+        and record.get("response_mode") == "rollback"
+        for record in records
+    )
+
+    if not successful_block or already_rolled_back:
+        print("[ERROR] No eligible SOAR block found, or it was already rolled back.")
+        return
+
+    result = subprocess.run(
+        ["ufw", "delete", "deny", "from", source_ip, "to", "any"],
+        capture_output=True,
+        text=True
+    )
+
+    if result.returncode != 0:
+        print(f"[UFW ERROR] {result.stderr.strip()}")
+        return
+
+    record = {
+        "source_ip": source_ip,
+        "response_mode": "rollback",
+        "rollback_timestamp": datetime.now(timezone.utc).isoformat()
+    }
+
+    with REPORT_FILE.open("a", encoding="utf-8") as report:
+        report.write(json.dumps(record) + "\n")
+
+    print(f"[UFW] Rollback completed for {source_ip}")
+    print(f"[REPORT] Rollback recorded in {REPORT_FILE}")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Phase 3 SOAR response playbook")
     parser.add_argument(
@@ -95,7 +160,15 @@ def main():
         action="store_true",
         help="Enable live UFW blocking. Dry-run is the default."
     )
+    parser.add_argument(
+        "--rollback",
+        metavar="IP",
+        help="Undo a previously recorded SOAR UFW block for this IP."
+    )
     args = parser.parse_args()
+    if args.rollback:
+        rollback(args.rollback)
+        return
 
     print("[SOAR] Starting response playbook")
     print(f"[SOAR] Mode: {'LIVE EXECUTION' if args.execute else 'DRY-RUN'}")
